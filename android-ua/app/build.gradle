@@ -1,0 +1,46 @@
+plugins { id 'com.android.application' }
+
+def v = new Properties()
+file('../version.properties').withInputStream { v.load(it) }
+def ksPath = System.getenv('BS_KEYSTORE')
+
+android {
+    namespace 'io.github.bricolagehai.breathspace.ua'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'io.github.bricolagehai.breathspace.ua'
+        minSdk 24
+        targetSdk 34
+        versionCode v['versionCode'].toString().toInteger()
+        versionName v['versionName'].toString()
+    }
+
+    if (ksPath) {
+        signingConfigs {
+            release {
+                storeFile file(ksPath)
+                storePassword System.getenv('BS_KS_PASS')
+                keyAlias 'breathspace'
+                keyPassword System.getenv('BS_KS_PASS')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ksPath ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
