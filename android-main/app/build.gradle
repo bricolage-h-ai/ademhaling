@@ -20,6 +20,7 @@ android {
         signingConfigs {
             release {
                 storeFile file(ksPath)
+                storeType 'pkcs12'
                 storePassword System.getenv('BS_KS_PASS')
                 keyAlias 'breathspace'
                 keyPassword System.getenv('BS_KS_PASS')
