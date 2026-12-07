@@ -1,0 +1,6 @@
+.gradle/
+build/
+app/build/
+local.properties
+# filled by the GitHub build from version.properties -> webFile
+app/src/main/assets/

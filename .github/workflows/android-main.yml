@@ -1,0 +1,83 @@
+name: Android Breathspace APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android-main/**'
+      - '.github/workflows/android-main.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-main
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Read version
+        id: v
+        run: |
+          get() { grep -E "^$1=" android-main/version.properties | head -1 | cut -d= -f2- | tr -d '\r'; }
+          echo "name=$(get versionName)" >> "$GITHUB_OUTPUT"
+          echo "web=$(get webFile)" >> "$GITHUB_OUTPUT"
+
+      - name: Put the web app inside the APK
+        run: |
+          mkdir -p android-main/app/src/main/assets
+          cp "${{ steps.v.outputs.web }}" android-main/app/src/main/assets/index.html
+
+      - name: Build APK
+        working-directory: android-main
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace assembleRelease 2>&1 | tee ../build.log
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NAME="${{ steps.v.outputs.name }}"
+          TAG="breathspace-$(echo "$NAME" | tr 'A-Z' 'a-z')"
+          APK="Breathspace-$NAME.apk"
+          cp android-main/app/build/outputs/apk/release/app-release.apk "$APK"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" \
+            --title "Breathspace $NAME" \
+            --notes "Android app (install from file). Built from ${{ steps.v.outputs.web }}. Works offline, no internet permission. Garmin heart rate via Bluetooth."
+          gh release upload "$TAG" "$APK" --clobber
+
+      - name: Keep APK and build log on branch apk-builds
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NAME="main-${{ steps.v.outputs.name }}"; [ -n "${{ steps.v.outputs.name }}" ] || NAME=main-unknown
+          OUT=$(mktemp -d)
+          cp build.log "$OUT/" 2>/dev/null || echo "no build log" > "$OUT/build.log"
+          cp Breathspace-*.apk "$OUT/" 2>/dev/null || true
+          echo "${{ job.status }} $GITHUB_SHA $(date -u +%FT%TZ)" > "$OUT/STATUS"
+          W=$(mktemp -d); cd "$W"
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q origin apk-builds; then git checkout -q -b apk-builds FETCH_HEAD; else git checkout -q --orphan apk-builds; fi
+          mkdir -p "$NAME"; rm -f "$NAME"/*; cp "$OUT"/* "$NAME/"
+          git add -A
+          git commit -qm "$NAME: ${{ job.status }} (${GITHUB_SHA::7})"
+          git push -q origin HEAD:apk-builds
