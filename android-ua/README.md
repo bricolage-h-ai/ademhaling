@@ -15,3 +15,5 @@ The Ukrainian Breathspace web app (`index_vuaXX.html`) wrapped in a small Androi
 Build log and APK copy: branch `apk-builds`.
 
 Made by Jelle (Bricolage AI).
+
+Signed with the fixed Breathspace key when the `BS_KS_PASS` secret is set (see `android-signing/`).

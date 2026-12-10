@@ -15,3 +15,5 @@ The Breathspace web app (`index_vXX.html`) wrapped in a small Android app.
 Build log and APK copy: branch `apk-builds`.
 
 Made by Jelle (Bricolage AI).
+
+Signed with the fixed Breathspace key when the `BS_KS_PASS` secret is set (see `android-signing/`).
