@@ -1,0 +1,111 @@
+package io.github.bricolagehai.breathspace;
+
+import android.Manifest;
+import android.app.AlarmManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.Calendar;
+
+/**
+ * V74 · slim daily reminders (morning, afternoon, before sleep).
+ * The page sends the list via BreathspaceNative.setReminders; it is kept in SharedPreferences.
+ * Each moment gets one alarm; when it fires we show the notification and set the next one (tomorrow).
+ * After a phone restart the alarms come back as soon as the app is opened once.
+ */
+public class ReminderReceiver extends BroadcastReceiver {
+
+    static final String PREFS = "reminders";
+    static final String CHANNEL = "rhythm";
+    static final String[] IDS = {"m", "a", "e"};
+
+    @Override
+    public void onReceive(Context ctx, Intent intent) {
+        String id = intent.getStringExtra("id");
+        JSONObject r = find(ctx, id);
+        if (r == null) return;
+        show(ctx, id, r.optString("title", "Breathspace"), r.optString("text", ""));
+        schedule(ctx, id, r.optString("t", "08:00"), true);
+    }
+
+    static void save(Context ctx, String json) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("list", json).apply();
+    }
+
+    static JSONObject find(Context ctx, String id) {
+        try {
+            JSONArray a = new JSONArray(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("list", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                if (o.optString("id").equals(id)) return o;
+            }
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    /** Cancel all three alarms, then set one for every moment in the saved list. */
+    static void scheduleAll(Context ctx) {
+        for (String id : IDS) cancel(ctx, id);
+        for (String id : IDS) {
+            JSONObject o = find(ctx, id);
+            if (o != null) schedule(ctx, id, o.optString("t", "08:00"), false);
+        }
+    }
+
+    private static PendingIntent alarmIntent(Context ctx, String id) {
+        Intent i = new Intent(ctx, ReminderReceiver.class).putExtra("id", id);
+        return PendingIntent.getBroadcast(ctx, 100 + idx(id), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static int idx(String id) { return "m".equals(id) ? 0 : "a".equals(id) ? 1 : 2; }
+
+    static void cancel(Context ctx, String id) {
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am != null) am.cancel(alarmIntent(ctx, id));
+    }
+
+    static void schedule(Context ctx, String id, String hhmm, boolean tomorrow) {
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        int h = 8, m = 0;
+        try { String[] p = hhmm.split(":"); h = Integer.parseInt(p[0]); m = Integer.parseInt(p[1]); } catch (Exception ignored) { }
+        Calendar c = Calendar.getInstance();
+        c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, m); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
+        if (tomorrow || c.getTimeInMillis() <= System.currentTimeMillis() + 5000) c.add(Calendar.DAY_OF_YEAR, 1);
+        // Allowed while the phone sleeps; may arrive a few minutes late, no special permission needed.
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, c.getTimeInMillis(), alarmIntent(ctx, id));
+    }
+
+    static void show(Context ctx, String id, String title, String text) {
+        if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
+            NotificationChannel ch = new NotificationChannel(CHANNEL, "Daily rhythm", NotificationManager.IMPORTANCE_DEFAULT);
+            ch.setDescription("Morning, afternoon and evening breathing moments");
+            nm.createNotificationChannel(ch);
+        }
+        Intent open = new Intent(ctx, MainActivity.class).putExtra("moment", id).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent pi = PendingIntent.getActivity(ctx, 200 + idx(id), open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, CHANNEL) : new Notification.Builder(ctx);
+        b.setSmallIcon(R.drawable.ic_stat_breath)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .setColor(0xFF17B3A3)
+                .setCategory(Notification.CATEGORY_REMINDER);
+        nm.notify(300 + idx(id), b.build());
+    }
+}

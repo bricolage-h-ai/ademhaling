@@ -65,6 +65,9 @@ public class MainActivity extends Activity {
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
     private static final int REQ_PERM = 41;
     private static final int REQ_BT_ON = 42;
+    private static final int REQ_NOTIF = 43;
+    private String pendingMoment;
+    private boolean pageReady;
 
     private WebView web;
     private Vibrator vibrator;
@@ -104,12 +107,19 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageFinished(WebView view, String url) {
+                pageReady = true;
+                deliverMoment();
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 try { startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl())); } catch (Exception ignored) { }
                 return true;
             }
         });
         setContentView(web);
+        pendingMoment = getIntent() != null ? getIntent().getStringExtra("moment") : null;
         loadApp();
     }
 
@@ -125,6 +135,25 @@ public class MainActivity extends Activity {
             html = h >= 0 ? page.substring(0, h + 6) + inject + page.substring(h + 6) : inject + page;
         }
         web.loadDataWithBaseURL(BASE, html, "text/html", "utf-8", null);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String m = intent != null ? intent.getStringExtra("moment") : null;
+        if (m != null) { pendingMoment = m; deliverMoment(); }
+    }
+
+    private void deliverMoment() {
+        if (!pageReady || pendingMoment == null || web == null) return;
+        final String m = pendingMoment.replaceAll("[^a-z]", "");
+        pendingMoment = null;
+        // give the page a moment to finish its own start-up (splash)
+        ui.postDelayed(new Runnable() {
+            @Override
+            public void run() { if (web != null) web.evaluateJavascript("window.__bsMoment && window.__bsMoment('" + m + "')", null); }
+        }, 2600);
     }
 
     private String readAsset(String name) {
@@ -207,6 +236,7 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == REQ_NOTIF) return;
         if (requestCode != REQ_PERM) return;
         if (hasBtPermissions()) startRequest();
         else jsError("NotAllowedError", "Bluetooth permission refused. Allow Nearby devices for Breathspace in Android settings.");
@@ -420,6 +450,25 @@ public class MainActivity extends Activity {
     // ---------- page -> app ----------
 
     private class Bridge {
+
+        /** V74: [{id:'m'|'a'|'e', t:'08:00', title, text}, ...] — empty list = no reminders */
+        @JavascriptInterface
+        public void setReminders(String json) {
+            ReminderReceiver.save(MainActivity.this, json == null ? "[]" : json);
+            ReminderReceiver.scheduleAll(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void requestNotifications() {
+            ui.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+                    }
+                }
+            });
+        }
 
         @JavascriptInterface
         public void keepScreenOn(final boolean on) {
