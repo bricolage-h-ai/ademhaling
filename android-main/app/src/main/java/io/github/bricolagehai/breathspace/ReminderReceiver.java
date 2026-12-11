@@ -104,7 +104,7 @@ public class ReminderReceiver extends BroadcastReceiver {
                 .setContentText(text)
                 .setContentIntent(pi)
                 .setAutoCancel(true)
-                .setColor(0xFFC79A5B)
+                .setColor(0xFFD8BE8E)
                 .setCategory(Notification.CATEGORY_REMINDER);
         nm.notify(300 + idx(id), b.build());
     }
