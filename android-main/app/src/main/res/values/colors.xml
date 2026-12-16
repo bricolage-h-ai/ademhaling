@@ -2,4 +2,5 @@
 <resources>
     <color name="bg">#0B0D10</color>
     <color name="icon_bg">#111C2C</color>
+    <color name="frame">#0C121A</color>
 </resources>
