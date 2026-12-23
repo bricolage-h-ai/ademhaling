@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setSupportZoom(false);
-        s.setTextZoom(100);
+        s.setTextZoom(100); // following the phone text size moves to a later round (title bar must stay fixed)
         web.addJavascriptInterface(new Bridge(), "BreathspaceNative");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
@@ -555,5 +555,12 @@ public class MainActivity extends Activity {
                 }
             } catch (Exception ignored) { }
         }
+    }
+
+    // V81: an interruption (call, app switch, screen off) pauses a running exercise
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (web != null) web.evaluateJavascript("window.__bsPause && window.__bsPause()", null);
     }
 }
