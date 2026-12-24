@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- V90: Progress: three bars on a base line, champagne gold -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M38,70 L70,70" android:strokeColor="@color/quiet" android:strokeWidth="4" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M42,62 L42,54" android:strokeColor="@color/brand" android:strokeWidth="6" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M54,62 L54,42" android:strokeColor="@color/brand" android:strokeWidth="6" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M66,62 L66,48" android:strokeColor="@color/brand" android:strokeWidth="6" android:strokeLineCap="round" android:fillColor="#00000000" />
+</vector>

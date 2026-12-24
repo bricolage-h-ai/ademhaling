@@ -29,6 +29,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelUuid;
+import android.os.SystemClock;
 import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
@@ -72,6 +73,8 @@ public class MainActivity extends Activity {
     private static final int REQ_BT_ON = 42;
     private static final int REQ_NOTIF = 43;
     private String pendingMoment;
+    private String pendingShortcut; // V90: app shortcut (long press on the icon)
+    private long pageReadyAt;
     private boolean pageReady;
 
     private WebView web;
@@ -115,7 +118,9 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 pageReady = true;
+                pageReadyAt = SystemClock.uptimeMillis();
                 deliverMoment();
+                deliverShortcut();
             }
 
             @Override
@@ -126,6 +131,7 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         pendingMoment = getIntent() != null ? getIntent().getStringExtra("moment") : null;
+        pendingShortcut = getIntent() != null ? getIntent().getStringExtra("shortcut") : null;
         loadApp();
     }
 
@@ -150,6 +156,20 @@ public class MainActivity extends Activity {
         setIntent(intent);
         String m = intent != null ? intent.getStringExtra("moment") : null;
         if (m != null) { pendingMoment = m; deliverMoment(); }
+        String sc = intent != null ? intent.getStringExtra("shortcut") : null;
+        if (sc != null) { pendingShortcut = sc; deliverShortcut(); }
+    }
+
+    /** V90: hand an app shortcut to the page once its own opening animation is done. */
+    private void deliverShortcut() {
+        if (!pageReady || pendingShortcut == null || web == null) return;
+        final String k = pendingShortcut.replaceAll("[^a-z]", "");
+        pendingShortcut = null;
+        long wait = Math.max(250, 2600 - (SystemClock.uptimeMillis() - pageReadyAt));
+        ui.postDelayed(new Runnable() {
+            @Override
+            public void run() { if (web != null) web.evaluateJavascript("window.__bsShortcut && window.__bsShortcut('" + k + "')", null); }
+        }, wait);
     }
 
     private void deliverMoment() {
@@ -262,7 +282,7 @@ public class MainActivity extends Activity {
     private void showPicker() {
         found.clear();
         foundNames = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<String>());
-        picker = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        picker = new AlertDialog.Builder(this, R.style.AppDialog) // V90: app colours, gold buttons
                 .setTitle("Searching… choose your watch")
                 .setAdapter(foundNames, new DialogInterface.OnClickListener() {
                     @Override

@@ -38,6 +38,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- V90: long press on the icon: 3 min Long exhale, 3 min Coherent breathing, Progress -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
         <receiver android:name=".ReminderReceiver" android:exported="false" />

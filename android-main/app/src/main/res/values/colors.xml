@@ -3,4 +3,11 @@
     <color name="bg">#0B0D10</color>
     <color name="icon_bg">#111C2C</color>
     <color name="frame">#0C121A</color>
+    <!-- V90: brand colours for Android's own dialogs and the shortcut icons -->
+    <color name="brand">#D8BE8E</color>
+    <color name="surface">#121A26</color>
+    <color name="ink">#F2F5F9</color>
+    <color name="quiet">#A3B1C2</color>
+    <color name="red">#D9443F</color>
+    <color name="blue">#3B78D4</color>
 </resources>

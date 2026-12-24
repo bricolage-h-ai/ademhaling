@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sc_rust_short">Uitademing</string>
+    <string name="sc_rust_long">3 min Lange uitademing</string>
+    <string name="sc_coh_short">Coherent</string>
+    <string name="sc_coh_long">3 min Coherent ademen</string>
+    <string name="sc_prog_short">Voortgang</string>
+    <string name="sc_prog_long">Voortgang</string>
+</resources>

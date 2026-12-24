@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Breathspace</string>
+    <!-- V90: app shortcuts (long press on the app icon) -->
+    <string name="sc_rust_short">Long exhale</string>
+    <string name="sc_rust_long">3 min Long exhale</string>
+    <string name="sc_coh_short">Coherent</string>
+    <string name="sc_coh_long">3 min Coherent breathing</string>
+    <string name="sc_prog_short">Progress</string>
+    <string name="sc_prog_long">Progress</string>
 </resources>

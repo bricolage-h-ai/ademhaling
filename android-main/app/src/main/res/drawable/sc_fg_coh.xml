@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- V90: Coherent breathing: an even wave (in red, out blue) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M32,64 C38,64 40,44 46,44 C51,44 52,54 54,54" android:strokeColor="@color/red" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M54,54 C56,54 57,64 62,64 C68,64 70,44 76,44" android:strokeColor="@color/blue" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000" />
+</vector>

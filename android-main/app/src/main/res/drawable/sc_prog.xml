@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7.1: round dark icon with the same glyph -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape android:shape="oval"><solid android:color="@color/icon_bg" /></shape></item>
+    <item android:drawable="@drawable/sc_fg_prog" />
+</layer-list>

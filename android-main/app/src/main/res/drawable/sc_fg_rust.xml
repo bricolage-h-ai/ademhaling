@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- V90: Long exhale: a short rise (in, red) and a long fall (out, blue) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M34,66 C38,58 41,44 45,42" android:strokeColor="@color/red" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M45,42 C55,40 64,60 76,66" android:strokeColor="@color/blue" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000" />
+</vector>

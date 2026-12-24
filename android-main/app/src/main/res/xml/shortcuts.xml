@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- V90: long press on the Breathspace icon -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="rust3" android:enabled="true" android:icon="@drawable/sc_rust"
+        android:shortcutShortLabel="@string/sc_rust_short" android:shortcutLongLabel="@string/sc_rust_long">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.bricolagehai.breathspace"
+            android:targetClass="io.github.bricolagehai.breathspace.MainActivity">
+            <extra android:name="shortcut" android:value="rust" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="coh3" android:enabled="true" android:icon="@drawable/sc_coh"
+        android:shortcutShortLabel="@string/sc_coh_short" android:shortcutLongLabel="@string/sc_coh_long">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.bricolagehai.breathspace"
+            android:targetClass="io.github.bricolagehai.breathspace.MainActivity">
+            <extra android:name="shortcut" android:value="coh" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="progress" android:enabled="true" android:icon="@drawable/sc_prog"
+        android:shortcutShortLabel="@string/sc_prog_short" android:shortcutLongLabel="@string/sc_prog_long">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.bricolagehai.breathspace"
+            android:targetClass="io.github.bricolagehai.breathspace.MainActivity">
+            <extra android:name="shortcut" android:value="progress" />
+        </intent>
+    </shortcut>
+</shortcuts>
