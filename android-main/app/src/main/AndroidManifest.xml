@@ -15,6 +15,9 @@
 
     <!-- V74: daily rhythm reminders -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- V86: reminders on the minute ("Alarms & reminders") and back after a restart -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:label="@string/app_name"
@@ -38,5 +41,15 @@
         </activity>
 
         <receiver android:name=".ReminderReceiver" android:exported="false" />
+        <!-- V86: system broadcasts only (exported false still receives them) -->
+        <receiver android:name=".RescheduleReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

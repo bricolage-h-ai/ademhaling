@@ -22,7 +22,10 @@ import java.util.Calendar;
  * V74 · slim daily reminders (morning, afternoon, before sleep).
  * The page sends the list via BreathspaceNative.setReminders; it is kept in SharedPreferences.
  * Each moment gets one alarm; when it fires we show the notification and set the next one (tomorrow).
- * After a phone restart the alarms come back as soon as the app is opened once.
+ * V86: the alarm goes off on the minute when Android allows exact alarms ("Alarms & reminders"),
+ * otherwise the inexact alarm stays as a fallback. RescheduleReceiver sets the alarms again after
+ * a restart, an app update and a time or time-zone change, so the app does not need to be opened.
+ * Id "t" is a one-off test notification one minute later (Settings → Notifications).
  */
 public class ReminderReceiver extends BroadcastReceiver {
 
@@ -33,6 +36,11 @@ public class ReminderReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context ctx, Intent intent) {
         String id = intent.getStringExtra("id");
+        if ("t".equals(id)) {
+            SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            show(ctx, "t", p.getString("testTitle", "Breathspace"), p.getString("testText", ""));
+            return;
+        }
         JSONObject r = find(ctx, id);
         if (r == null) return;
         show(ctx, id, r.optString("title", "Breathspace"), r.optString("text", ""));
@@ -68,7 +76,48 @@ public class ReminderReceiver extends BroadcastReceiver {
         return PendingIntent.getBroadcast(ctx, 100 + idx(id), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private static int idx(String id) { return "m".equals(id) ? 0 : "a".equals(id) ? 1 : 2; }
+    private static int idx(String id) { return "m".equals(id) ? 0 : "a".equals(id) ? 1 : "t".equals(id) ? 3 : 2; }
+
+    /** V86: notifications can actually show (permission, app switch and our channel). */
+    static boolean notificationsAllowed(Context ctx) {
+        if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false;
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null || !nm.areNotificationsEnabled()) return false;
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel ch = nm.getNotificationChannel(CHANNEL);
+            if (ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE) return false;
+        }
+        return true;
+    }
+
+    /** V86: exact alarms allowed (always below Android 12; from 12 the "Alarms & reminders" access). */
+    static boolean exactAllowed(Context ctx) {
+        if (Build.VERSION.SDK_INT < 31) return true;
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        return am != null && am.canScheduleExactAlarms();
+    }
+
+    /** V86: on the minute when allowed, else the inexact alarm (may arrive a few minutes late). */
+    private static void setAlarm(Context ctx, long at, PendingIntent pi) {
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        try {
+            if (exactAllowed(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+        } catch (SecurityException e) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+        }
+    }
+
+    /** V86: one test notification one minute from now; returns the time it is due (ms). */
+    static long scheduleTest(Context ctx, String title, String text) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString("testTitle", title == null || title.isEmpty() ? "Breathspace" : title)
+                .putString("testText", text == null ? "" : text).apply();
+        long at = System.currentTimeMillis() + 60000;
+        setAlarm(ctx, at, alarmIntent(ctx, "t"));
+        return at;
+    }
 
     static void cancel(Context ctx, String id) {
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
@@ -83,8 +132,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         Calendar c = Calendar.getInstance();
         c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, m); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
         if (tomorrow || c.getTimeInMillis() <= System.currentTimeMillis() + 5000) c.add(Calendar.DAY_OF_YEAR, 1);
-        // Allowed while the phone sleeps; may arrive a few minutes late, no special permission needed.
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, c.getTimeInMillis(), alarmIntent(ctx, id));
+        setAlarm(ctx, c.getTimeInMillis(), alarmIntent(ctx, id));
     }
 
     static void show(Context ctx, String id, String title, String text) {
@@ -96,7 +144,8 @@ public class ReminderReceiver extends BroadcastReceiver {
             ch.setDescription("Morning, afternoon and evening breathing moments");
             nm.createNotificationChannel(ch);
         }
-        Intent open = new Intent(ctx, MainActivity.class).putExtra("moment", id).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        Intent open = new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        if (!"t".equals(id)) open.putExtra("moment", id);
         PendingIntent pi = PendingIntent.getActivity(ctx, 200 + idx(id), open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, CHANNEL) : new Notification.Builder(ctx);
         b.setSmallIcon(R.drawable.ic_stat_breath)

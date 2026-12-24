@@ -23,13 +23,16 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelUuid;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.provider.Settings;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -237,7 +240,7 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
-        if (requestCode == REQ_NOTIF) return;
+        if (requestCode == REQ_NOTIF) { notifRefresh(); return; }
         if (requestCode != REQ_PERM) return;
         if (hasBtPermissions()) startRequest();
         else jsError("NotAllowedError", "Bluetooth permission refused. Allow Nearby devices for Breathspace in Android settings.");
@@ -471,6 +474,68 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** V86: {"notif":true,"exact":true,"battery":false,"sdk":34} for Settings → Notifications */
+        @JavascriptInterface
+        public String notifStatus() {
+            boolean notif = ReminderReceiver.notificationsAllowed(MainActivity.this);
+            boolean exact = ReminderReceiver.exactAllowed(MainActivity.this);
+            boolean battery = true;
+            try {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (pm != null) battery = pm.isIgnoringBatteryOptimizations(getPackageName());
+            } catch (Exception ignored) { }
+            return "{\"notif\":" + notif + ",\"exact\":" + exact + ",\"battery\":" + battery + ",\"sdk\":" + Build.VERSION.SDK_INT + "}";
+        }
+
+        /** V86: test notification one minute from now; returns the due time in ms. */
+        @JavascriptInterface
+        public String testReminder(String title, String text) {
+            return Long.toString(ReminderReceiver.scheduleTest(MainActivity.this, title, text));
+        }
+
+        /** V86: the app's notification page in Android settings (switch "Allow notifications"). */
+        @JavascriptInterface
+        public void openNotifSettings() {
+            ui.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        try {
+                            startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                            return;
+                        } catch (Exception ignored) { }
+                    }
+                    openAppDetails();
+                }
+            });
+        }
+
+        /** V86: Android's "Alarms & reminders" page for Breathspace (Android 12 and newer). */
+        @JavascriptInterface
+        public void openExactSettings() {
+            ui.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        try {
+                            startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName())));
+                            return;
+                        } catch (Exception ignored) { }
+                    }
+                    openAppDetails();
+                }
+            });
+        }
+
+        /** V86: the app info page; Battery → Unrestricted lives there. */
+        @JavascriptInterface
+        public void openBatterySettings() {
+            ui.post(new Runnable() {
+                @Override
+                public void run() { openAppDetails(); }
+            });
+        }
+
         @JavascriptInterface
         public void keepScreenOn(final boolean on) {
             ui.post(new Runnable() {
@@ -556,6 +621,22 @@ public class MainActivity extends Activity {
                 }
             } catch (Exception ignored) { }
         }
+    }
+
+    private void openAppDetails() {
+        try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) { }
+    }
+
+    private void notifRefresh() {
+        if (web != null) web.evaluateJavascript("window.__bsNotifRefresh && window.__bsNotifRefresh()", null);
+    }
+
+    // V86: back from Android settings: set the alarms again (on the minute if now allowed) and refresh the checks
+    @Override
+    protected void onResume() {
+        super.onResume();
+        ReminderReceiver.scheduleAll(this);
+        notifRefresh();
     }
 
     // V81: an interruption (call, app switch, screen off) pauses a running exercise
