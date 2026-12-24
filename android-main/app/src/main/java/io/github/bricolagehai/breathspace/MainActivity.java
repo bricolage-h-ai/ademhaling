@@ -33,6 +33,8 @@ import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -98,6 +100,7 @@ public class MainActivity extends Activity {
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#0B0D10"));
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER); // V87: the title bar and tab bar never stretch
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -485,6 +488,20 @@ public class MainActivity extends Activity {
                 if (pm != null) battery = pm.isIgnoringBatteryOptimizations(getPackageName());
             } catch (Exception ignored) { }
             return "{\"notif\":" + notif + ",\"exact\":" + exact + ",\"battery\":" + battery + ",\"sdk\":" + Build.VERSION.SDK_INT + "}";
+        }
+
+        /** V87: Android's own touch feedback (follows the phone's haptics setting); "confirm" for main actions. */
+        @JavascriptInterface
+        public void haptic(final String kind) {
+            ui.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (web == null) return;
+                    int c = HapticFeedbackConstants.VIRTUAL_KEY;
+                    if ("confirm".equals(kind) && Build.VERSION.SDK_INT >= 30) c = HapticFeedbackConstants.CONFIRM;
+                    web.performHapticFeedback(c);
+                }
+            });
         }
 
         /** V86: test notification one minute from now; returns the due time in ms. */
