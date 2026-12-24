@@ -73,6 +73,15 @@ jobs:
             --title "Breathspace $NAME" \
             --notes "Android app (install from file). Built from ${{ steps.v.outputs.web }}. Works offline, no internet permission. Garmin heart rate via Bluetooth."
           gh release upload "$TAG" "$APK" --clobber
+          # Fixed link for testers: always the newest APK under one name
+          # https://github.com/${GITHUB_REPOSITORY}/releases/download/breathspace-latest/Breathspace.apk
+          LT="breathspace-latest"
+          cp "$APK" Breathspace.apk
+          gh release view "$LT" >/dev/null 2>&1 || gh release create "$LT" --target "$GITHUB_SHA" --latest=false \
+            --title "Breathspace · newest test version" \
+            --notes "Always the newest Breathspace APK for testers."
+          gh release upload "$LT" Breathspace.apk --clobber
+          gh release edit "$LT" --latest=false --notes "Always the newest Breathspace APK for testers. Now: $NAME (built $(date -u +%F)). Install from file; updates install over the old version."
 
       - name: Keep APK and build log on branch apk-builds
         if: always()
