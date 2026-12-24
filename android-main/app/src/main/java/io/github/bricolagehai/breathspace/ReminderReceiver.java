@@ -26,11 +26,15 @@ import java.util.Calendar;
  * otherwise the inexact alarm stays as a fallback. RescheduleReceiver sets the alarms again after
  * a restart, an app update and a time or time-zone change, so the app does not need to be opened.
  * Id "t" is a one-off test notification one minute later (Settings → Notifications).
+ * V89: reminders are always silent, only visual: their own channel without sound or vibration
+ * (an app cannot make an existing channel quieter, so "rhythm" is replaced by "rhythm_quiet";
+ * a channel the user had switched off stays off).
  */
 public class ReminderReceiver extends BroadcastReceiver {
 
     static final String PREFS = "reminders";
-    static final String CHANNEL = "rhythm";
+    static final String CHANNEL = "rhythm_quiet"; // V89: silent channel (no sound, no vibration), replaces "rhythm"
+    static final String OLD_CHANNEL = "rhythm";
     static final String[] IDS = {"m", "a", "e"};
 
     @Override
@@ -64,6 +68,8 @@ public class ReminderReceiver extends BroadcastReceiver {
 
     /** Cancel all three alarms, then set one for every moment in the saved list. */
     static void scheduleAll(Context ctx) {
+        NotificationManager nm0 = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm0 != null) ensureChannel(nm0);
         for (String id : IDS) cancel(ctx, id);
         for (String id : IDS) {
             JSONObject o = find(ctx, id);
@@ -135,15 +141,30 @@ public class ReminderReceiver extends BroadcastReceiver {
         setAlarm(ctx, c.getTimeInMillis(), alarmIntent(ctx, id));
     }
 
+    /** V89: the silent channel (shown in the status bar and the shade, no sound, no vibration); the old channel goes. */
+    static void ensureChannel(NotificationManager nm) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        int imp = NotificationManager.IMPORTANCE_DEFAULT;
+        NotificationChannel old = nm.getNotificationChannel(OLD_CHANNEL);
+        if (old != null) {
+            if (old.getImportance() == NotificationManager.IMPORTANCE_NONE) imp = NotificationManager.IMPORTANCE_NONE;
+            try { nm.deleteNotificationChannel(OLD_CHANNEL); } catch (Exception ignored) { }
+        }
+        if (nm.getNotificationChannel(CHANNEL) == null) {
+            NotificationChannel ch = new NotificationChannel(CHANNEL, "Daily rhythm", imp);
+            ch.setDescription("Silent reminders for your breathing moments: no sound, no vibration");
+            ch.setSound(null, null);
+            ch.enableVibration(false);
+            ch.enableLights(false);
+            nm.createNotificationChannel(ch);
+        }
+    }
+
     static void show(Context ctx, String id, String title, String text) {
         if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
-            NotificationChannel ch = new NotificationChannel(CHANNEL, "Daily rhythm", NotificationManager.IMPORTANCE_DEFAULT);
-            ch.setDescription("Morning, afternoon and evening breathing moments");
-            nm.createNotificationChannel(ch);
-        }
+        ensureChannel(nm);
         Intent open = new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         if (!"t".equals(id)) open.putExtra("moment", id);
         PendingIntent pi = PendingIntent.getActivity(ctx, 200 + idx(id), open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -155,6 +176,7 @@ public class ReminderReceiver extends BroadcastReceiver {
                 .setAutoCancel(true)
                 .setColor(0xFFD8BE8E)
                 .setCategory(Notification.CATEGORY_REMINDER);
+        if (Build.VERSION.SDK_INT < 26) { b.setDefaults(0); b.setSound(null); b.setVibrate(null); } // V89: silent on old Android too
         nm.notify(300 + idx(id), b.build());
     }
 }
