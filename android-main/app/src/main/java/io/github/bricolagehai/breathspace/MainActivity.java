@@ -130,7 +130,8 @@ public class MainActivity extends Activity {
             String page = readAsset("index.html");
             // Offline: drop the Google Fonts links, inject the bundled font and the bridge first in <head>.
             page = page.replaceAll("<link[^>]+fonts\\.(googleapis|gstatic)\\.com[^>]*>", "");
-            String inject = "<style>" + readAsset("fonts.css") + "</style><script>" + readAsset("bridge.js") + "</script>";
+            String inject = "<script>window.__bsFontScale=" + Float.toString(getResources().getConfiguration().fontScale) + ";</script>" // V82: phone text size for the page (content zoom, frame fixed)
+                + "<style>" + readAsset("fonts.css") + "</style><script>" + readAsset("bridge.js") + "</script>";
             int h = page.indexOf("<head>");
             html = h >= 0 ? page.substring(0, h + 6) + inject + page.substring(h + 6) : inject + page;
         }
